@@ -1,0 +1,7 @@
+{
+  "network_key": "small_road",
+  "vehicle_count": 10000,
+  "hours": 24,
+  "seed": 42,
+  "charging_probability": 0.2
+}
