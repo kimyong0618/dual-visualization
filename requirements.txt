@@ -1,0 +1,10 @@
+streamlit>=1.36
+streamlit-option-menu>=0.3.13
+streamlit-echarts>=0.4.0
+pyecharts>=2.0.6
+plotly>=5.22
+pandas>=2.0
+numpy>=1.24
+networkx>=3.0
+shapely>=2.0
+streamlit-autorefresh>=1.0.1
