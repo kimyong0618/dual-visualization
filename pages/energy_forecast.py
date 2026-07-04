@@ -65,7 +65,7 @@ def render() -> None:
 
     with left:
         with st.container(border=True):
-            render_section_header("预测配置", "TASK 01")
+            render_section_header("预测配置", "FORECAST")
             dataset_key = st.radio(
                 "数据集",
                 options=dataset_keys,
@@ -77,7 +77,7 @@ def render() -> None:
             scenario = st.selectbox("场景", SCENARIO_OPTIONS, index=0, key="forecast_scenario")
             long_horizon = st.select_slider("长期预测窗口", options=LONG_HORIZONS, value=60, format_func=lambda x: f"{x} 天")
             short_horizon = st.select_slider("短时预测窗口", options=SHORT_HORIZONS, value=60, format_func=lambda x: f"{x} 分钟")
-            st.progress(0.72, text="双网特征融合 72% · 预测结果已联动课题2/3")
+            st.progress(0.72, text="双网特征融合 72% · 预测结果已接入规划与调度模块")
 
     long_result = build_long_term_forecast(dataset_key, scenario, int(long_horizon))
     short_result = build_short_term_forecast(dataset_key, scenario, int(short_horizon))
@@ -140,14 +140,14 @@ def render() -> None:
                     "forecast_to_dynamic_pricing",
                 )
 
-            render_section_note("页面1输出两类预测结果：长期需求热点作为课题2站点候选区域输入，短时风险预警作为课题3实时调度输入。")
+            render_section_note("预测中心输出两类结果：长期需求热点进入站点规划，短时风险预警进入实时调度。")
 
     with right:
         with st.container(border=True):
-            render_section_header("课题联动", "FLOW")
+            render_section_header("业务联动", "FLOW")
             render_status_list([
-                ("长期预测", "推送课题2", "green"),
-                ("短时预测", "推送课题3", "cyan"),
+                ("长期预测", "进入规划", "green"),
+                ("短时预测", "进入调度", "cyan"),
                 ("数据集", str(long_metrics["dataset_label"]), "green"),
                 ("场景", scenario, "amber" if scenario != "常规增长" else "green"),
             ])
@@ -163,15 +163,15 @@ def render() -> None:
             render_section_header("预警日志", "ALERT")
             render_alert_list([
                 ("LONG", f"候选区域数量：{long_metrics['candidate_regions']}"),
-                ("SHORT", f"站点 {short_metrics['station_id']} 预计 {short_metrics['warning_minute']} 分钟触发预警"),
+                ("SHORT", f"站点 {short_metrics['station_id']} {short_metrics.get('warning_minute')} 分钟{short_metrics.get('warning_status', '预警')}"),
                 ("ROAD", f"道路 {short_metrics['road_id']} 风险指数 {short_metrics['peak_road_risk']:.0%}"),
             ])
         st.markdown(
             """
             <div class="forecast-link-map">
-                <span>课题1</span><b>→</b><span>课题2 选址</span><br/>
+                <span>预测中心</span><b>→</b><span>站点规划</span><br/>
                 <em>长期需求热点 / 候选区域</em><br/>
-                <span>课题1</span><b>→</b><span>课题3 调度</span><br/>
+                <span>预测中心</span><b>→</b><span>实时调度</span><br/>
                 <em>短时负荷预警 / 道路风险</em>
             </div>
             """,

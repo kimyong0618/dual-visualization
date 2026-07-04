@@ -118,7 +118,7 @@ def build_long_term_forecast(dataset_key: str, scenario: str, horizon_days: int)
     hot_names = "、".join(hot_regions["region"].tolist())
     conclusion = (
         f"{hot_names}未来{horizon_days}天充电需求增长明显，"
-        "建议纳入新增站点候选区域，并把高增长片区传递给课题2开展选址容量优化。"
+        "建议纳入新增站点候选区域，并将高增长片区同步到站点规划模块开展容量优化。"
     )
 
     metrics = {
@@ -174,17 +174,30 @@ def build_short_term_forecast(dataset_key: str, scenario: str, horizon_minutes: 
         "action": ["调度绕行", "削峰引导", "提高监测", "保持关注", "保持关注"],
     })
 
-    conclusion = (
-        f"预计30分钟后站点{preferred_station}进入高负荷状态，道路{road_alias}拥堵风险升高，"
-        "建议将短时预测结果推送给课题3，触发车辆调度与动态电价联动。"
-    )
+    threshold_hits = timeline[timeline["station_load_ratio"] >= 0.82]
+    if threshold_hits.empty:
+        warning_minute = int(timeline.loc[timeline["station_load_ratio"].idxmax(), "minute"])
+        warning_status = "观察"
+        conclusion = (
+            f"未来{horizon_minutes}分钟内站点{preferred_station}未越过高负荷阈值，"
+            f"但{warning_minute}分钟附近负荷达到窗口峰值，道路{road_alias}仍需保持拥堵风险监测。"
+        )
+    else:
+        warning_minute = int(threshold_hits["minute"].iloc[0])
+        warning_status = "预警"
+        conclusion = (
+            f"预计{warning_minute}分钟后站点{preferred_station}进入高负荷状态，道路{road_alias}拥堵风险升高，"
+            "建议将短时预测结果同步到实时调度模块，触发车辆调度与动态电价联动。"
+        )
+
     metrics = {
         "station_id": preferred_station,
         "road_id": road_alias,
         "raw_edge_id": raw_edge_id,
         "peak_load_ratio": float(timeline["station_load_ratio"].max()),
         "peak_road_risk": float(timeline["road_congestion_risk"].max()),
-        "warning_minute": int(timeline[timeline["station_load_ratio"] >= 0.82]["minute"].min()),
+        "warning_minute": warning_minute,
+        "warning_status": warning_status,
         "conclusion": conclusion,
     }
     return {"timeline": timeline, "station_rank": station_rank, "road_rank": road_rank, "metrics": metrics}
@@ -195,7 +208,7 @@ def build_forecast_metrics(long_result: dict, short_result: dict) -> list[dict]:
     short_metrics = short_result["metrics"]
     return [
         {"label": "长期峰值需求", "value": f"{long_metrics['city_peak_load']:.0f}", "unit": "MW", "trend": "城市级需求预测"},
-        {"label": "最高增长区域", "value": f"{long_metrics['growth_max']:.1f}", "unit": "%", "trend": "辅助课题2选址"},
-        {"label": "短时高负荷站", "value": str(short_metrics["station_id"]), "unit": "", "trend": f"{short_metrics['warning_minute']}分钟预警"},
-        {"label": "拥堵风险道路", "value": str(short_metrics["road_id"]), "unit": "", "trend": "辅助课题3调度"},
+        {"label": "最高增长区域", "value": f"{long_metrics['growth_max']:.1f}", "unit": "%", "trend": "辅助站点规划"},
+        {"label": "短时高负荷站", "value": str(short_metrics["station_id"]), "unit": "", "trend": f"{short_metrics['warning_minute']}分钟{short_metrics.get('warning_status', '预警')}"},
+        {"label": "拥堵风险道路", "value": str(short_metrics["road_id"]), "unit": "", "trend": "辅助实时调度"},
     ]
