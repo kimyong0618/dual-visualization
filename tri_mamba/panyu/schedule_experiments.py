@@ -51,6 +51,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--mode", choices=["smoke", "main", "tri", "baseline", "ablation", "all"], default="all")
     parser.add_argument("--dry_run", action="store_true")
     parser.add_argument("--max_tasks", type=int, default=0)
+    parser.add_argument("--tri_min_free_mb", type=int, default=70000)
+    parser.add_argument("--long_min_free_mb", type=int, default=55000)
     return parser.parse_args()
 
 
@@ -100,11 +102,7 @@ def make_tasks(mode: str) -> list[Task]:
 
 def build_command(args: argparse.Namespace, task: Task) -> list[str]:
     return [
-        args.conda_bin,
-        "run",
-        "-n",
-        args.conda_env,
-        "python",
+        sys.executable,
         str(TRAIN_SCRIPT),
         "--model_type",
         task.model,
@@ -129,10 +127,18 @@ def build_command(args: argparse.Namespace, task: Task) -> list[str]:
     ]
 
 
-def can_launch(gpu: int, task: Task, active: dict[int, list[subprocess.Popen]], gpu_state: dict[int, dict], min_free_mb: int) -> bool:
+def required_free_mb(args: argparse.Namespace, task: Task) -> int:
+    if task.model == "Tri_Mamba":
+        return args.tri_min_free_mb
+    if task.horizon >= 96:
+        return args.long_min_free_mb
+    return args.min_free_mb
+
+
+def can_launch(gpu: int, task: Task, active: dict[int, list[subprocess.Popen]], gpu_state: dict[int, dict], args: argparse.Namespace) -> bool:
     running = active.get(gpu, [])
     heavy_running = any(getattr(proc, "is_heavy", False) for proc in running)
-    if gpu_state.get(gpu, {}).get("free_mb", 0) < min_free_mb:
+    if gpu_state.get(gpu, {}).get("free_mb", 0) < required_free_mb(args, task):
         return False
     if task.is_heavy:
         return len(running) == 0
@@ -188,7 +194,7 @@ def main() -> None:
             candidate_gpus = sorted(gpu_ids, key=lambda gpu: gpu_state.get(gpu, {}).get("free_mb", 0), reverse=True)
             selected = None
             for gpu in candidate_gpus:
-                if can_launch(gpu, task, active, gpu_state, args.min_free_mb):
+                if can_launch(gpu, task, active, gpu_state, args):
                     selected = gpu
                     break
             if selected is None:
