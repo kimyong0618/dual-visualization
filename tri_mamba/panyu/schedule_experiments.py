@@ -28,6 +28,7 @@ class Task:
     patience: int = 10
     batch_size: int = 32
     smoke_limit: int = 0
+    grad_accum_steps: int = 1
     phase: str = "main"
 
     @property
@@ -36,7 +37,7 @@ class Task:
 
     @property
     def is_heavy(self) -> bool:
-        return self.horizon >= 96
+        return self.model == "Tri_Mamba" or self.horizon >= 96
 
 
 def parse_args() -> argparse.Namespace:
@@ -80,10 +81,10 @@ def query_gpus(gpu_ids: list[int]) -> dict[int, dict]:
 
 
 def make_tasks(mode: str) -> list[Task]:
-    smoke = [Task(model=m, horizon=2, seed=42, epochs=2, patience=2, batch_size=8, smoke_limit=64, phase="smoke") for m in MODEL_LIST]
-    tri = [Task(model="Tri_Mamba", horizon=h, seed=s, batch_size=(16 if h == 96 else 32), patience=(8 if h == 96 else 10), phase="tri") for h in HORIZONS for s in SEEDS]
+    smoke = [Task(model=m, horizon=2, seed=42, epochs=2, patience=2, batch_size=(2 if m == "Tri_Mamba" else 8), smoke_limit=64, grad_accum_steps=(16 if m == "Tri_Mamba" else 1), phase="smoke") for m in MODEL_LIST]
+    tri = [Task(model="Tri_Mamba", horizon=h, seed=s, batch_size=2, patience=(8 if h == 96 else 10), grad_accum_steps=16, phase="tri") for h in HORIZONS for s in SEEDS]
     baseline = [Task(model=m, horizon=h, seed=s, batch_size=(16 if h == 96 else 32), patience=(8 if h == 96 else 10), phase="baseline") for m in MODEL_LIST if m != "Tri_Mamba" for h in HORIZONS for s in SEEDS]
-    ablation = [Task(model="Tri_Mamba", horizon=h, seed=42, lookback=12, batch_size=(16 if h == 96 else 32), patience=(8 if h == 96 else 10), phase="ablation") for h in HORIZONS]
+    ablation = [Task(model="Tri_Mamba", horizon=h, seed=42, lookback=12, batch_size=4, patience=(8 if h == 96 else 10), grad_accum_steps=8, phase="ablation") for h in HORIZONS]
     if mode == "smoke":
         return smoke
     if mode == "tri":
@@ -123,6 +124,8 @@ def build_command(args: argparse.Namespace, task: Task) -> list[str]:
         str(args.run_root),
         "--smoke_limit",
         str(task.smoke_limit),
+        "--grad_accum_steps",
+        str(task.grad_accum_steps),
     ]
 
 
@@ -142,7 +145,7 @@ def write_task_manifest(run_root: Path, tasks: list[Task]) -> None:
     path = run_root / "summary" / "task_manifest.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=["phase", "model", "horizon", "seed", "lookback", "epochs", "batch_size", "patience", "smoke_limit"])
+        writer = csv.DictWriter(f, fieldnames=["phase", "model", "horizon", "seed", "lookback", "epochs", "batch_size", "patience", "smoke_limit", "grad_accum_steps"])
         writer.writeheader()
         for task in tasks:
             writer.writerow(task.__dict__)
@@ -194,6 +197,7 @@ def main() -> None:
             env = os.environ.copy()
             env["CUDA_VISIBLE_DEVICES"] = str(selected)
             env["PYTHONUNBUFFERED"] = "1"
+            env["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
             cmd = build_command(args, task)
             log_path = log_dir / f"{task.name}_gpu{selected}.log"
             log_file = log_path.open("w", encoding="utf-8")

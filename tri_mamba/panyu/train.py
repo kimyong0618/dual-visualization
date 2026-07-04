@@ -47,6 +47,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--feed_forward_dim", type=int, default=256)
     parser.add_argument("--adaptive_embedding_dim", type=int, default=8)
     parser.add_argument("--smoke_limit", type=int, default=0, help="Limit train/val/test sequence count for quick smoke runs.")
+    parser.add_argument("--grad_accum_steps", type=int, default=1, help="Gradient accumulation steps for memory-heavy models.")
     return parser.parse_args()
 
 
@@ -84,21 +85,24 @@ def model_forward(model_type: str, model, batch_x, batch_y=None):
     return model(batch_x)
 
 
-def run_epoch(model_type: str, model, loader, optimizer, criterion, device: torch.device, train: bool) -> float:
+def run_epoch(model_type: str, model, loader, optimizer, criterion, device: torch.device, train: bool, grad_accum_steps: int = 1) -> float:
     model.train(train)
     total_loss = 0.0
     total_batches = 0
-    for batch_x, batch_y in loader:
+    accum_steps = max(int(grad_accum_steps), 1)
+    if train:
+        optimizer.zero_grad(set_to_none=True)
+    for batch_idx, (batch_x, batch_y) in enumerate(loader, start=1):
         batch_x = batch_x.to(device, non_blocking=True).float()
         batch_y = batch_y.to(device, non_blocking=True).float()
-        if train:
-            optimizer.zero_grad(set_to_none=True)
         with torch.set_grad_enabled(train):
             pred = model_forward(model_type, model, batch_x, batch_y)
             loss = criterion(pred, batch_y)
             if train:
-                loss.backward()
-                optimizer.step()
+                (loss / accum_steps).backward()
+                if batch_idx % accum_steps == 0 or batch_idx == len(loader):
+                    optimizer.step()
+                    optimizer.zero_grad(set_to_none=True)
         total_loss += float(loss.detach().cpu())
         total_batches += 1
     return total_loss / max(total_batches, 1)
@@ -207,6 +211,7 @@ def main() -> None:
         "patience": args.patience,
         "device": str(device),
         "smoke_limit": args.smoke_limit,
+        "grad_accum_steps": args.grad_accum_steps,
         "effective_train_sequences": int(len(train_indices)),
         "effective_val_sequences": int(len(val_indices)),
         "effective_test_sequences": int(len(test_indices)),
@@ -258,7 +263,7 @@ def main() -> None:
     history_rows = []
 
     for epoch in range(1, args.epochs + 1):
-        train_loss = run_epoch(args.model_type, model, train_loader, optimizer, criterion, device, train=True)
+        train_loss = run_epoch(args.model_type, model, train_loader, optimizer, criterion, device, train=True, grad_accum_steps=args.grad_accum_steps)
         val_loss = run_epoch(args.model_type, model, val_loader, optimizer, criterion, device, train=False)
         history_rows.append({"epoch": epoch, "train_loss": train_loss, "val_loss": val_loss})
         print(f"{args.model_type} h={args.horizon} seed={args.seed} epoch={epoch} train={train_loss:.6f} val={val_loss:.6f}", flush=True)

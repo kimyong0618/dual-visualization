@@ -16,7 +16,7 @@
   --batch_size 32
 ```
 
-H=96 会自动把默认 `batch_size=32` 调整为 `16`，把默认 `patience=10` 调整为 `8`。
+H=96 会自动把默认 `batch_size=32` 调整为 `16`，把默认 `patience=10` 调整为 `8`。Tri_Mamba 在 `lookback=96, N=147` 下显存占用较高，调度器会使用 `batch_size=2, grad_accum_steps=16` 并单卡独占。
 
 ## 多卡调度
 
