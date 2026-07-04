@@ -2,11 +2,21 @@ from __future__ import annotations
 
 from math import atan2, cos, radians, sin, sqrt
 
-import networkx as nx
 import pandas as pd
 
 
 EARTH_RADIUS_KM = 6371.0
+
+
+def _require_networkx():
+    try:
+        import networkx as nx
+    except ModuleNotFoundError as exc:
+        raise ModuleNotFoundError(
+            "networkx is required only when regenerating traffic simulations. "
+            "Install project requirements before running tools_generate_traffic_simulation.py."
+        ) from exc
+    return nx
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -26,6 +36,7 @@ def _edge_aliases(edge_id: str) -> set[str]:
 
 
 def prepare_network_graph(nodes: pd.DataFrame, edges: pd.DataFrame, stations: pd.DataFrame) -> dict:
+    nx = _require_networkx()
     node_lookup = nodes.set_index("node_id")[["lat", "lon"]].to_dict("index")
     graph = nx.Graph()
 
@@ -83,7 +94,8 @@ def sample_od_pairs(nodes: pd.DataFrame, count: int, rng) -> list[tuple[str, str
     return list(zip(origins.astype(str), destinations.astype(str)))
 
 
-def shortest_path_edges(graph: nx.Graph, origin: str, destination: str) -> list[str]:
+def shortest_path_edges(graph, origin: str, destination: str) -> list[str]:
+    nx = _require_networkx()
     try:
         node_path = nx.shortest_path(graph, origin, destination, weight="weight")
     except (nx.NetworkXNoPath, nx.NodeNotFound):
