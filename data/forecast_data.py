@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from data.road_network_loader import get_network_options, load_road_network
+from data.tri_mamba_artifacts import artifacts_available, load_long_result, load_short_result
 
 
 SCENARIO_OPTIONS = ["常规增长", "早晚高峰增强", "异常天气扰动"]
@@ -73,6 +74,9 @@ def _prepare_station_frame(dataset_key: str, scenario: str) -> pd.DataFrame:
 
 
 def build_long_term_forecast(dataset_key: str, scenario: str, horizon_days: int) -> dict[str, pd.DataFrame | dict]:
+    if dataset_key == "road" and artifacts_available():
+        return load_long_result(horizon_days, SCENARIO_FACTORS[scenario]["demand"])
+
     stations = _prepare_station_frame(dataset_key, scenario)
     network_data = load_road_network(dataset_key)
     days = np.arange(0, horizon_days + 1, max(horizon_days // 12, 1))
@@ -133,6 +137,9 @@ def build_long_term_forecast(dataset_key: str, scenario: str, horizon_days: int)
 
 
 def build_short_term_forecast(dataset_key: str, scenario: str, horizon_minutes: int) -> dict[str, pd.DataFrame | dict]:
+    if dataset_key == "road" and artifacts_available():
+        return load_short_result(horizon_minutes, SCENARIO_FACTORS[scenario]["risk"])
+
     stations = _prepare_station_frame(dataset_key, scenario)
     network_data = load_road_network(dataset_key)
     edges = network_data["edges"].copy()

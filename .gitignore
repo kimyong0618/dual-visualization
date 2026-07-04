@@ -1,1 +1,7 @@
 需求文档.md
+__pycache__/
+*.py[cod]
+runs/
+data/tri_mamba_artifacts/*.pth
+data/tri_mamba_artifacts/*.pt
+data/tri_mamba_artifacts/*.npz
