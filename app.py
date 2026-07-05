@@ -14,22 +14,20 @@ from pages import dynamic_pricing, energy_forecast, overview, station_planning
 from utils.session_state import ensure_session_defaults
 
 
-PAGE_RENDERERS = [
-    overview.render,
-    energy_forecast.render,
-    station_planning.render,
-    dynamic_pricing.render,
-]
+PAGE_RENDERERS = {
+    "overview": overview.render,
+    "energy_forecast": energy_forecast.render,
+    "station_planning": station_planning.render,
+    "dynamic_pricing": dynamic_pricing.render,
+}
 
 
 def main() -> None:
     ensure_session_defaults()
     load_global_style()
     render_header()
-    tabs = render_navigation_tabs()
-    for tab, render_page in zip(tabs, PAGE_RENDERERS):
-        with tab:
-            render_page()
+    active_page = render_navigation_tabs()
+    PAGE_RENDERERS.get(active_page, overview.render)()
     render_footer()
 
 
