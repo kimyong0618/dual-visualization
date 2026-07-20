@@ -87,17 +87,6 @@ def choose_device(min_free_gb: float = 10.0) -> torch.device:
     return torch.device(f"cuda:{index}")
 
 
-def _compute_metrics(pred: np.ndarray, true: np.ndarray) -> dict[str, float]:
-    error = pred - true
-    safe_true = np.where(np.abs(true) < 1e-3, np.nan, true)
-    return {
-        "mae": float(np.mean(np.abs(error))),
-        "rmse": float(np.sqrt(np.mean(error**2))),
-        "mape": float(np.nanmean(np.abs(error / safe_true)) * 100),
-        "wmape": float(np.sum(np.abs(error)) / max(np.sum(np.abs(true)), 1e-6) * 100),
-    }
-
-
 class TriMambaPredictor:
     def __init__(self, device: torch.device | None = None):
         self.manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -144,8 +133,8 @@ class TriMambaPredictor:
             "device": str(self.device),
             "data_start": self.data.times.iloc[0].isoformat(),
             "data_end": self.data.times.iloc[-1].isoformat(),
-            "replay_start": self.data.times.iloc[96].isoformat(),
-            "replay_default": "2023-12-01T00:00:00",
+            "builtin_start": self.data.times.iloc[96].isoformat(),
+            "builtin_default": "2023-12-01T00:00:00",
             "bus_columns": self.data.bus_cols,
             "short_horizons_minutes": list(SHORT_HORIZONS),
             "long_horizons_days": [30, 60, 90],
@@ -196,11 +185,16 @@ class TriMambaPredictor:
         model = self._load_model(horizon)
         with torch.inference_mode():
             prediction = model(batch)
-        return unscale_targets(prediction.detach().cpu().numpy(), self.data)[0].astype(np.float32)
+        raw_prediction = unscale_targets(
+            prediction.detach().cpu().numpy(),
+            self.data,
+        )[0].astype(np.float32)
+        # Electrical load is non-negative; enforce the physical boundary before recursive reuse.
+        return np.maximum(raw_prediction, 0.0).astype(np.float32)
 
-    def _resolve_input(self, request: dict[str, Any]) -> tuple[np.ndarray, pd.Series, pd.Timestamp, np.ndarray | None]:
-        mode = request.get("mode", "historical")
-        if mode == "historical":
+    def _resolve_input(self, request: dict[str, Any]) -> tuple[np.ndarray, pd.Series, pd.Timestamp]:
+        mode = request.get("mode", "builtin")
+        if mode == "builtin":
             origin = pd.Timestamp(request["origin"])
             matches = np.flatnonzero(self.data.times.to_numpy() == origin.to_datetime64())
             if not len(matches):
@@ -210,7 +204,7 @@ class TriMambaPredictor:
                 raise ValueError("Origin does not have a complete 24-hour history")
             raw_history = self.data.targets_raw[origin_index - 96:origin_index].copy()
             history_times = self.data.times.iloc[origin_index - 96:origin_index].reset_index(drop=True)
-            return raw_history, history_times, origin, np.array([origin_index], dtype=np.int64)
+            return raw_history, history_times, origin
 
         if mode != "upload":
             raise ValueError(f"Unsupported input mode: {mode}")
@@ -229,44 +223,83 @@ class TriMambaPredictor:
         history_times = times.iloc[-96:].reset_index(drop=True)
         raw_history = raw[-96:].copy()
         origin = history_times.iloc[-1] + pd.Timedelta(minutes=15)
-        return raw_history, history_times, origin, None
+        return raw_history, history_times, origin
+
+    def _topology_result(
+        self,
+        peak_load: np.ndarray,
+        peak_index: np.ndarray,
+        current_load: np.ndarray,
+    ) -> dict[str, list[dict[str, Any]]]:
+        nodes = []
+        for index, bus in self.bus_metadata.iterrows():
+            nodes.append({
+                "bus_id": str(bus["bus_col"]),
+                "bus_name": str(bus["name"]),
+                "bus_type": str(bus["type"]),
+                "region": str(bus["region"]),
+                "region_label": str(bus["region_label"]),
+                "lon": float(bus["lon"]),
+                "lat": float(bus["lat"]),
+                "current_load_mw": float(current_load[index]),
+                "predicted_load_mw": float(peak_load[index]),
+                "load_index": float(peak_index[index]),
+                "status": "高负荷" if peak_index[index] >= 1.0 else "正常",
+            })
+
+        edges = []
+        for source, target in np.argwhere(np.triu(self.data.adj_matrix, k=1) > 0):
+            source_bus = self.bus_metadata.iloc[int(source)]
+            target_bus = self.bus_metadata.iloc[int(target)]
+            edges.append({
+                "source": str(source_bus["bus_col"]),
+                "target": str(target_bus["bus_col"]),
+                "source_lon": float(source_bus["lon"]),
+                "source_lat": float(source_bus["lat"]),
+                "target_lon": float(target_bus["lon"]),
+                "target_lat": float(target_bus["lat"]),
+            })
+        return {"nodes": nodes, "edges": edges}
 
     def _short_result(
         self,
         raw_history: np.ndarray,
         history_times: pd.Series,
         origin: pd.Timestamp,
-        source_index: np.ndarray | None,
         horizon_minutes: int,
     ) -> tuple[dict[str, Any], np.ndarray]:
         horizon = SHORT_HORIZONS[horizon_minutes]
         prediction = self._predict_window(horizon, raw_history, history_times)
         forecast_times = pd.date_range(origin, periods=horizon, freq="15min")
-        actual = None
-        if source_index is not None:
-            start = int(source_index[0])
-            end = start + horizon
-            if end <= len(self.data.targets_raw):
-                actual = self.data.targets_raw[start:end].copy()
 
         load_index = prediction / np.maximum(self.training_reference[None, :], 1e-6)
         peak_index = load_index.max(axis=0)
         peak_load = prediction.max(axis=0)
+        recent_load = raw_history[-4:].mean(axis=0)
+        change_mw = peak_load - recent_load
+        change_pct = change_mw / np.maximum(recent_load, 1.0) * 100
         top_indices = np.argsort(peak_index)[::-1][:10]
         top_bus_index = int(top_indices[0])
 
+        history_timeline = [
+            {
+                "timestamp": timestamp.isoformat(),
+                "city_load_mw": float(load.sum()),
+            }
+            for timestamp, load in zip(history_times, raw_history)
+        ]
         timeline = []
         for step, timestamp in enumerate(forecast_times):
             timeline.append({
                 "timestamp": timestamp.isoformat(),
                 "minute": int((step + 1) * 15),
                 "predicted_city_load_mw": float(prediction[step].sum()),
-                "actual_city_load_mw": float(actual[step].sum()) if actual is not None else None,
                 "top_bus_load_index": float(load_index[step, top_bus_index]),
             })
 
         bus_rank = []
         for rank, index in enumerate(top_indices, start=1):
+            bus_hits = np.flatnonzero(load_index[:, index] >= 1.0)
             bus = self.bus_metadata.iloc[int(index)]
             bus_rank.append({
                 "rank": rank,
@@ -276,10 +309,32 @@ class TriMambaPredictor:
                 "region": str(bus["region"]),
                 "region_label": str(bus["region_label"]),
                 "predicted_load_mw": float(peak_load[index]),
+                "recent_load_mw": float(recent_load[index]),
+                "change_mw": float(change_mw[index]),
+                "change_pct": float(change_pct[index]),
                 "reference_load_mw": float(self.training_reference[index]),
                 "load_index": float(peak_index[index]),
+                "first_warning_minute": int((bus_hits[0] + 1) * 15) if len(bus_hits) else None,
                 "status": "高负荷" if peak_index[index] >= 1.0 else "关注",
             })
+
+        change_rows = []
+        for index, bus in self.bus_metadata.iterrows():
+            change_rows.append({
+                "bus_id": str(bus["bus_col"]),
+                "bus_type": str(bus["type"]),
+                "region_label": str(bus["region_label"]),
+                "recent_load_mw": float(recent_load[index]),
+                "predicted_load_mw": float(peak_load[index]),
+                "change_mw": float(change_mw[index]),
+                "change_pct": float(change_pct[index]),
+                "load_index": float(peak_index[index]),
+            })
+        change_rank = sorted(
+            change_rows,
+            key=lambda row: abs(row["change_pct"]),
+            reverse=True,
+        )[:12]
 
         top_series = load_index[:, top_bus_index]
         hits = np.flatnonzero(top_series >= 1.0)
@@ -291,16 +346,36 @@ class TriMambaPredictor:
             if len(hits)
             else f"未来{horizon_minutes}分钟内{top_bus}负荷指数最高，当前未越过历史高负荷参考线。"
         )
+        city_prediction = prediction.sum(axis=1)
+        current_city_load = float(raw_history[-1].sum())
+        peak_step = int(np.argmax(city_prediction))
+        valley_step = int(np.argmin(city_prediction))
+        ramps = np.diff(np.concatenate([[current_city_load], city_prediction]))
         metrics = {
             "top_bus": top_bus,
             "warning_minute": warning_minute,
             "warning_status": warning_status,
             "peak_load_index": float(peak_index[top_bus_index]),
-            "city_peak_load_mw": float(prediction.sum(axis=1).max()),
+            "current_city_load_mw": current_city_load,
+            "city_peak_load_mw": float(city_prediction[peak_step]),
+            "city_peak_time": forecast_times[peak_step].isoformat(),
+            "city_valley_load_mw": float(city_prediction[valley_step]),
+            "city_valley_time": forecast_times[valley_step].isoformat(),
+            "peak_valley_gap_mw": float(city_prediction.max() - city_prediction.min()),
+            "max_ramp_mw_per_15min": float(np.max(np.abs(ramps))),
+            "forecast_energy_mwh": float(city_prediction.sum() * 0.25),
+            "high_load_bus_count": int(np.sum(peak_index >= 1.0)),
             "conclusion": conclusion,
-            "validation": _compute_metrics(prediction, actual) if actual is not None else None,
         }
-        return {"timeline": timeline, "bus_rank": bus_rank, "metrics": metrics}, prediction
+        topology = self._topology_result(peak_load, peak_index, recent_load)
+        return {
+            "history_timeline": history_timeline,
+            "timeline": timeline,
+            "bus_rank": bus_rank,
+            "change_rank": change_rank,
+            "topology": topology,
+            "metrics": metrics,
+        }, prediction
 
     def _long_result(
         self,
@@ -324,6 +399,13 @@ class TriMambaPredictor:
 
         prediction_array = np.stack(daily_predictions).astype(np.float32)
         daily_mean = prediction_array.mean(axis=1)
+        interval_load_index = prediction_array / np.maximum(
+            self.training_reference[None, None, :],
+            1e-6,
+        )
+        long_peak_index = interval_load_index.max(axis=(0, 1))
+        high_load_ratio = (interval_load_index >= 1.0).mean(axis=(0, 1))
+        sustained_high_load = high_load_ratio >= 0.05
         trend = []
         region_summary = []
         metadata = self.bus_metadata
@@ -347,6 +429,17 @@ class TriMambaPredictor:
             current_load = float(baseline[indices].sum())
             horizon_load = float(daily_mean[-1, indices].sum())
             growth = (horizon_load - current_load) / max(current_load, 1e-6) * 100
+            high_load_nodes = int(np.sum(sustained_high_load[indices]))
+            high_load_share = high_load_nodes / max(len(indices), 1) * 100
+            if high_load_share >= 25 or growth >= 8:
+                priority = "重点校核"
+                action = "校核新增站点接入容量与片区供电裕度"
+            elif high_load_nodes:
+                priority = "规划关注"
+                action = "复核高负荷节点周边候选站点"
+            else:
+                priority = "常规监测"
+                action = "保持负荷趋势监测"
             region_summary.append({
                 "region": region,
                 "region_label": REGION_LABELS[region],
@@ -354,7 +447,10 @@ class TriMambaPredictor:
                 "current_load_mw": current_load,
                 "horizon_load_mw": horizon_load,
                 "growth_pct": float(growth),
-                "priority": "规划关注" if growth >= 8 else "常规监测",
+                "high_load_nodes": high_load_nodes,
+                "high_load_ratio_pct": float(high_load_share),
+                "priority": priority,
+                "planning_action": action,
                 "center_lat": float(part["lat"].mean()),
                 "center_lon": float(part["lon"].mean()),
             })
@@ -372,11 +468,18 @@ class TriMambaPredictor:
                 "base_load_mw": float(baseline[index]),
                 "predicted_load_mw": float(final_mean[index]),
                 "growth_pct": float(growth),
+                "peak_load_index": float(long_peak_index[index]),
+                "high_load_ratio_pct": float(high_load_ratio[index] * 100),
+                "status": "持续高负荷" if sustained_high_load[index] else "常规监测",
             })
 
-        ranked_regions = sorted(region_summary, key=lambda row: row["growth_pct"], reverse=True)
+        ranked_regions = sorted(
+            region_summary,
+            key=lambda row: (row["high_load_nodes"], row["growth_pct"]),
+            reverse=True,
+        )
         hot_regions = "、".join(row["region_label"] for row in ranked_regions[:2])
-        maximum_growth = float(ranked_regions[0]["growth_pct"])
+        maximum_growth = max(float(row["growth_pct"]) for row in region_summary)
         if maximum_growth > 0:
             conclusion = (
                 f"{hot_regions}在未来{horizon_days}天趋势推演中负荷增长较明显，"
@@ -390,13 +493,15 @@ class TriMambaPredictor:
         metrics = {
             "city_peak_load_mw": float(prediction_array.sum(axis=2).max()),
             "growth_max": maximum_growth,
-            "candidate_regions": int(sum(row["growth_pct"] >= 8 for row in region_summary)),
+            "candidate_regions": int(sum(row["priority"] == "重点校核" for row in region_summary)),
+            "high_load_bus_count": int(np.sum(sustained_high_load)),
             "bus_count": len(self.data.bus_cols),
             "conclusion": conclusion,
         }
         return {
             "trend": trend,
             "region_summary": region_summary,
+            "planning_recommendations": ranked_regions,
             "city_points": city_points,
             "metrics": metrics,
         }, prediction_array
@@ -409,7 +514,7 @@ class TriMambaPredictor:
     ) -> dict[str, Any]:
         started = time.perf_counter()
         progress(5, "正在校验输入数据")
-        raw_history, history_times, origin, source_index = self._resolve_input(request)
+        raw_history, history_times, origin = self._resolve_input(request)
         short_minutes = int(request["short_horizon_minutes"])
         long_days = int(request["long_horizon_days"])
         if short_minutes not in SHORT_HORIZONS or long_days not in {30, 60, 90}:
@@ -420,7 +525,6 @@ class TriMambaPredictor:
             raw_history,
             history_times,
             origin,
-            source_index,
             short_minutes,
         )
         progress(30, f"正在启动 {long_days} 天趋势推演")
@@ -438,7 +542,7 @@ class TriMambaPredictor:
             "run_id": run_id,
             "generated_at": generated_at,
             "origin": origin.isoformat(),
-            "input_mode": request.get("mode", "historical"),
+            "input_mode": request.get("mode", "builtin"),
             "short_horizon_minutes": short_minutes,
             "long_horizon_days": long_days,
             "input_start": history_times.iloc[0].isoformat(),
@@ -504,6 +608,11 @@ class TriMambaPredictor:
             index=False,
             encoding="utf-8-sig",
         )
+        pd.DataFrame(result["short"]["change_rank"]).to_csv(
+            temp_dir / "short_bus_change_rank.csv",
+            index=False,
+            encoding="utf-8-sig",
+        )
         pd.DataFrame(result["long"]["trend"]).to_csv(
             temp_dir / "long_region_trend.csv",
             index=False,
@@ -511,6 +620,11 @@ class TriMambaPredictor:
         )
         pd.DataFrame(result["long"]["region_summary"]).to_csv(
             temp_dir / "long_region_summary.csv",
+            index=False,
+            encoding="utf-8-sig",
+        )
+        pd.DataFrame(result["long"]["planning_recommendations"]).to_csv(
+            temp_dir / "planning_recommendations.csv",
             index=False,
             encoding="utf-8-sig",
         )

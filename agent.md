@@ -4,7 +4,7 @@
 
 这是一个基于 Python + Streamlit 的“双网平衡低碳交通智能调度平台”可视化大屏原型。应用以 `app.py` 为入口，使用顶部标题和四个标签页展示综合态势、能耗预测、站点规划、动态电价四类业务页面。
 
-当前项目的首页支持番禺路网和小路网切换，读取离线生成的 24 小时交通仿真数据，并用 PyDeck 地图展示道路负载、充电站占用和实时指标。能耗预测页已接入 Tri_Mamba 在线推理服务，支持历史回放、上传 147 节点负荷数据、30/60/120 分钟短时预测和 30/60/90 天趋势推演。站点规划和动态电价页面仍以展示框架为主。
+当前项目的首页支持番禺路网和小路网切换，读取离线生成的 24 小时交通仿真数据，并用 PyDeck 地图展示道路负载、充电站占用和实时指标。能耗预测页已接入 Tri_Mamba 在线推理服务，支持内置数据时间选择、上传 147 节点负荷数据、30/60/120 分钟短时预测和 30/60/90 天趋势推演，并展示预测前后对比、电网拓扑、高负荷节点变化、城市负荷特征和业务联动建议。站点规划和动态电价页面仍以展示框架为主。
 
 ## 运行方式
 
@@ -19,7 +19,7 @@ Page1 在线推理需要另行在 `conda base` 启动：
 conda run -n base python tri_mamba/panyu/inference_service.py
 ```
 
-主要依赖见 `requirements.txt`：`streamlit`、`streamlit-echarts`、`pyecharts`、`plotly`、`pandas`、`numpy`、`networkx`、`shapely`、`streamlit-autorefresh`。
+主要依赖见 `requirements.txt`：`dual` 环境使用 `streamlit`、`plotly`、`pandas`、`numpy`、`networkx` 等网页依赖，`base` 环境使用 `torch`、`fastapi`、`uvicorn`、`einops` 和 `pydantic` 运行 Tri_Mamba 推理服务。
 
 注意：`app.py` 的首页默认调用 `data/generated_traffic/{network}_10000_24h_seed42` 下的离线仿真结果。如果这些 CSV 缺失，首页会因为 `load_network_simulation()` 找不到数据而失败。
 

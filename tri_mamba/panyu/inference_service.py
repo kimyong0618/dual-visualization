@@ -18,7 +18,7 @@ except ImportError:
 
 
 class ForecastJobRequest(BaseModel):
-    mode: Literal["historical", "upload"] = "historical"
+    mode: Literal["builtin", "upload"] = "builtin"
     origin: str | None = None
     short_horizon_minutes: int = Field(default=60)
     long_horizon_days: int = Field(default=30)
@@ -107,8 +107,8 @@ def create_job(request: ForecastJobRequest) -> dict[str, str]:
     if predictor is None:
         raise HTTPException(status_code=503, detail=startup_error or "Predictor is unavailable")
     payload = request.model_dump() if hasattr(request, "model_dump") else request.dict()
-    if payload["mode"] == "historical" and not payload.get("origin"):
-        raise HTTPException(status_code=422, detail="origin is required for historical mode")
+    if payload["mode"] == "builtin" and not payload.get("origin"):
+        raise HTTPException(status_code=422, detail="origin is required for builtin mode")
     if payload["mode"] == "upload" and not payload.get("input_loads"):
         raise HTTPException(status_code=422, detail="input data is required for upload mode")
 

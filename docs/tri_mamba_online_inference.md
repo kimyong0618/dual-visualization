@@ -6,6 +6,7 @@ Page1 使用两个独立环境：
 - Tri_Mamba 推理服务运行在 `conda base`。
 
 页面通过本机 HTTP 调用推理服务。算法不可用时，Page1 显示离线状态，不回退到模拟预测结果。
+两个环境使用的网页和推理依赖统一记录在 `requirements.txt`，文件内按运行环境分段标注。
 
 ## 启动
 
@@ -38,17 +39,29 @@ TRI_MAMBA_DEVICE=cuda:7 conda run -n base \
 
 ## 页面运行模式
 
-历史回放：
+内置数据：
 
 - 选择番禺负荷数据中的预测起点。
 - 模型只读取预测起点之前的 96 个时间点。
-- 若未来真实值存在，现场计算 MAE、RMSE、MAPE 和 WMAPE。
+- 预测起点之后的数据不参与计算和页面展示。
 
 上传数据：
 
 - CSV 必须包含 `Time` 和部署模型要求的 147 个 `Bus_*` 字段。
 - 最新 96 行必须连续且间隔为 15 分钟。
-- 上传模式没有未来真实值，因此不计算回放误差。
+
+两种模式都会现场运行 Tri_Mamba，并展示：
+
+- 过去 24 小时负荷与未来预测结果的前后对比。
+- 147 个节点及线路组成的电网拓扑负荷图。
+- 高负荷节点风险榜与节点负荷变化榜。
+- 城市峰值、峰谷差、最大爬坡率和预测能耗等负荷特征。
+- 长期站点规划建议与短时实时调度预警。
+
+短时高负荷以节点预测值达到训练集 95% 分位参考线判定；长期规划中的持续高负荷节点还需在推演区间内至少 5% 的时点达到该参考线。
+模型输出在进入下一轮长期递归前执行 `0 MW` 非负边界约束。重点校核片区由“长期增长率达到 8%”或“持续高负荷节点占比达到 25%”任一条件触发。
+
+页面结果与本次输入数据、预测起点和长短期窗口绑定。修改任一配置或新任务执行失败后，不继续展示上一次运行结果。
 
 ## 模型窗口
 
@@ -68,9 +81,11 @@ runtime/page1_runs/{run_id}/
   input_window.csv
   short_prediction.csv
   short_bus_rank.csv
+  short_bus_change_rank.csv
   long_prediction.npz
   long_region_trend.csv
   long_region_summary.csv
+  planning_recommendations.csv
   long_bus_summary.csv
   request.json
   run_manifest.json
