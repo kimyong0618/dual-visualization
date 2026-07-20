@@ -91,7 +91,7 @@ class TriMambaPredictor:
     def __init__(self, device: torch.device | None = None):
         self.manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
         self.device = device or choose_device()
-        self.data = prepare_panyu_data(PanyuDataConfig(horizon=2))
+        self.data = prepare_panyu_data(PanyuDataConfig())
         self.models: dict[int, torch.nn.Module] = {}
         self.bus_metadata = self._prepare_bus_metadata()
         self.training_reference = self._prepare_training_reference()

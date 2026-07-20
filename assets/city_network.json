@@ -1,5 +1,0 @@
-{
-  "name": "local_dual_network_city",
-  "description": "城市双网协同拓扑基础数据。",
-  "areas": ["城市中心", "北部园区", "东部枢纽", "南部负荷区", "西部站群"]
-}
