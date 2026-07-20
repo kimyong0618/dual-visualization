@@ -1,0 +1,51 @@
+{
+  "model": "Tri_Mamba",
+  "version": "panyu-load-v1",
+  "target": "147-bus active power load",
+  "unit": "MW",
+  "time_step_minutes": 15,
+  "lookback_window": 96,
+  "num_nodes": 147,
+  "input_dim": 11,
+  "data_sha256": "e127cdea0a8be6c3941559c924b502e43a8dcafe6b4e801f55b53c15a5df7b5d",
+  "architecture": {
+    "d_model": 64,
+    "n_layer": 3,
+    "d_state": 16,
+    "num_heads": 4
+  },
+  "checkpoints": {
+    "2": {
+      "path": "h2/model.pth",
+      "seed": 2026,
+      "validation_loss": 0.45868708460281293,
+      "test_mae": 3.911940574645996,
+      "test_wmape": 16.12216681241989,
+      "sha256": "94a79ece829845ab594b8877b7bd55c74724b875b68422434ba8b51e1aa2c174"
+    },
+    "4": {
+      "path": "h4/model.pth",
+      "seed": 7,
+      "validation_loss": 0.45829845226581434,
+      "test_mae": 3.9084367752075195,
+      "test_wmape": 16.10724627971649,
+      "sha256": "9e468ccdb558b84cd5a6f30bc7154bae5585f9c4469bbb2d37873b83a05b1104"
+    },
+    "8": {
+      "path": "h8/model.pth",
+      "seed": 2026,
+      "validation_loss": 0.45818689581662647,
+      "test_mae": 3.9052717685699463,
+      "test_wmape": 16.093404591083527,
+      "sha256": "403a70d887ffd3d2ef3ba3b7a45d62816547c503a860a15e9dda64eee5fea6ef"
+    },
+    "96": {
+      "path": "h96/model.pth",
+      "seed": 7,
+      "validation_loss": 0.46255616558085905,
+      "test_mae": 3.9446704387664795,
+      "test_wmape": 16.251380741596222,
+      "sha256": "b7ef947d3eed6a62d25fe0638ef5b40ee5c1b87e129385c99154a8704c71d4ac"
+    }
+  }
+}

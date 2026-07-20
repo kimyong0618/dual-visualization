@@ -4,13 +4,19 @@
 
 这是一个基于 Python + Streamlit 的“双网平衡低碳交通智能调度平台”可视化大屏原型。应用以 `app.py` 为入口，使用顶部标题和四个标签页展示综合态势、能耗预测、站点规划、动态电价四类业务页面。
 
-当前项目的核心亮点在首页：支持番禺路网和小路网切换，读取离线生成的 24 小时交通仿真数据，并用 PyDeck 地图展示道路负载、充电站占用和实时指标。其他三个任务页目前主要是占位指标、Plotly 占位图和状态面板，适合继续接入真实算法结果。
+当前项目的首页支持番禺路网和小路网切换，读取离线生成的 24 小时交通仿真数据，并用 PyDeck 地图展示道路负载、充电站占用和实时指标。能耗预测页已接入 Tri_Mamba 在线推理服务，支持历史回放、上传 147 节点负荷数据、30/60/120 分钟短时预测和 30/60/90 天趋势推演。站点规划和动态电价页面仍以展示框架为主。
 
 ## 运行方式
 
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
+```
+
+Page1 在线推理需要另行在 `conda base` 启动：
+
+```bash
+conda run -n base python tri_mamba/panyu/inference_service.py
 ```
 
 主要依赖见 `requirements.txt`：`streamlit`、`streamlit-echarts`、`pyecharts`、`plotly`、`pandas`、`numpy`、`networkx`、`shapely`、`streamlit-autorefresh`。
@@ -22,7 +28,7 @@ streamlit run app.py
 - `app.py`：Streamlit 入口。设置页面配置，加载全局 CSS，渲染 header、tabs、footer。
 - `pages/`：四个业务页面。
   - `overview.py`：综合态势首页，包含路网选择、24 小时播放控制、PyDeck 地图、左右指标面板。
-  - `energy_forecast.py`：双网能耗预测页，当前使用占位指标和占位图。
+  - `energy_forecast.py`：电网负荷与时空趋势预测页，通过按钮调用 Tri_Mamba 服务并展示本次运行结果。
   - `station_planning.py`：充电站选址与容量优化页，当前使用占位指标和占位图。
   - `dynamic_pricing.py`：动态电价页，当前使用占位指标和占位图。
 - `components/`：通用 UI 组件。

@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 runs/
+runtime/
 data/tri_mamba_artifacts/*.pth
 data/tri_mamba_artifacts/*.pt
 data/tri_mamba_artifacts/*.npz
