@@ -310,6 +310,10 @@ div[data-testid="stButton"] button {
     transition: all 0.18s ease;
 }
 
+div[data-testid="stButton"] button p {
+    white-space: nowrap;
+}
+
 div[data-testid="stButton"] button:hover {
     border-color: rgba(216, 247, 255, 0.95);
     box-shadow: 0 0 24px rgba(40, 215, 255, 0.42), inset 0 0 16px rgba(255, 255, 255, 0.16);

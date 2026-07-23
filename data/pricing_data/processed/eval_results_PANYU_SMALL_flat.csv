@@ -1,0 +1,5 @@
+net,rule,station_policy,completed,total_agents,served_trips_per_vehicle,congestion_edge_time_norm,ev_stress_avg
+PANYU_SMALL,ccrp,nearest,88,1914,0.045977,0.1167026,0.910321
+PANYU_SMALL,ccrp,soc_adaptive,93,1914,0.048589,0.10735688,0.566972
+PANYU_SMALL,gep,nearest,111,1914,0.057994,0.04010595,0.903031
+PANYU_SMALL,gep,soc_adaptive,94,1914,0.049112,0.04765428,0.603942

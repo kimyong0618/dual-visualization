@@ -1,0 +1,52 @@
+{
+  "default_network": "PANYU_SMALL",
+  "default_scenario": "flat",
+  "runs": [
+    {"network": "PANYU_SMALL", "scenario": "flat"},
+    {"network": "PANYU_SMALL", "scenario": "2peak"},
+    {"network": "PANYU_LARGE", "scenario": "flat"},
+    {"network": "PANYU_LARGE", "scenario": "2peak"}
+  ],
+  "networks": {
+    "PANYU_SMALL": {
+      "default_scenario": "flat",
+      "scenarios": {
+        "flat": {
+          "delay_mode": "flat",
+          "benchmark_rand_top": false,
+          "multidim_model_suffix": "v4.1"
+        },
+        "1peak": {
+          "delay_mode": "1peak",
+          "benchmark_rand_top": false,
+          "multidim_model_suffix": "v1"
+        },
+        "2peak": {
+          "delay_mode": "2peak",
+          "benchmark_rand_top": true,
+          "multidim_model_suffix": "v3-2.1"
+        }
+      }
+    },
+    "PANYU_LARGE": {
+      "default_scenario": "flat",
+      "scenarios": {
+        "flat": {
+          "delay_mode": "flat",
+          "benchmark_rand_top": false,
+          "multidim_model_suffix": "v4.1"
+        },
+        "1peak": {
+          "delay_mode": "1peak",
+          "benchmark_rand_top": false,
+          "multidim_model_suffix": "v1"
+        },
+        "2peak": {
+          "delay_mode": "2peak",
+          "benchmark_rand_top": false,
+          "multidim_model_suffix": "v3-2.1"
+        }
+      }
+    }
+  }
+}
