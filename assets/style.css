@@ -568,7 +568,7 @@ div[data-testid="stProgress"] span {
     min-width: 700px;
     border: 0;
     border-collapse: collapse;
-    color: #bfeeff;
+    color: #ffffff;
     font-size: 13px;
 }
 
@@ -587,13 +587,13 @@ div[data-testid="stProgress"] span {
 }
 
 .forecast-data-table thead th {
-    color: #d9f7ff;
+    color: #ffffff;
     background: rgba(9, 43, 77, 0.92);
     font-weight: 800;
 }
 
 .forecast-data-table tbody td {
-    color: #acd8e9;
+    color: #ffffff;
     background: rgba(6, 24, 45, 0.68);
 }
 
@@ -606,7 +606,7 @@ div[data-testid="stProgress"] span {
 }
 
 .forecast-data-table tbody tr:hover td {
-    color: #e6fbff;
+    color: #ffffff;
     background: rgba(13, 58, 91, 0.86);
 }
 
