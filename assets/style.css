@@ -551,6 +551,65 @@ div[data-testid="stProgress"] span {
     color: var(--text) !important;
 }
 
+.forecast-table-shell {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid rgba(40, 215, 255, 0.30);
+    border-radius: 8px;
+    background: rgba(5, 23, 47, 0.76);
+    box-shadow:
+        0 0 20px rgba(40, 215, 255, 0.08),
+        inset 0 0 18px rgba(40, 215, 255, 0.04);
+}
+
+.forecast-data-table {
+    width: 100%;
+    min-width: 700px;
+    border: 0;
+    border-collapse: collapse;
+    color: #bfeeff;
+    font-size: 13px;
+}
+
+.forecast-data-table th,
+.forecast-data-table td {
+    padding: 10px 12px;
+    border-right: 1px solid rgba(40, 215, 255, 0.12);
+    border-bottom: 1px solid rgba(40, 215, 255, 0.14);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.forecast-data-table th:last-child,
+.forecast-data-table td:last-child {
+    border-right: 0;
+}
+
+.forecast-data-table thead th {
+    color: #d9f7ff;
+    background: rgba(9, 43, 77, 0.92);
+    font-weight: 800;
+}
+
+.forecast-data-table tbody td {
+    color: #acd8e9;
+    background: rgba(6, 24, 45, 0.68);
+}
+
+.forecast-data-table tbody tr:nth-child(even) td {
+    background: rgba(8, 34, 62, 0.70);
+}
+
+.forecast-data-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.forecast-data-table tbody tr:hover td {
+    color: #e6fbff;
+    background: rgba(13, 58, 91, 0.86);
+}
+
 
 .nav-button-shell {
     margin: 0 0 10px;

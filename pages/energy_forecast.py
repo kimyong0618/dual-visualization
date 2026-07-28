@@ -102,6 +102,19 @@ def _format_planning_table(planning: pd.DataFrame) -> pd.DataFrame:
     return table
 
 
+def _render_forecast_table(table: pd.DataFrame) -> None:
+    table_html = table.to_html(
+        index=False,
+        border=0,
+        classes="forecast-data-table",
+        na_rep="--",
+    )
+    st.markdown(
+        f'<div class="forecast-table-shell">{table_html}</div>',
+        unsafe_allow_html=True,
+    )
+
+
 def _city_feature_metrics(short_metrics: dict[str, Any]) -> list[dict[str, str]]:
     peak_time = pd.Timestamp(short_metrics["city_peak_time"]).strftime("%H:%M")
     return [
@@ -460,7 +473,7 @@ def render() -> None:
                     for column in ["近期负荷(MW)", "预测峰值(MW)", "变化率(%)"]:
                         bus_table[column] = bus_table[column].round(2)
                     bus_table["负荷指数"] = bus_table["负荷指数"].round(3)
-                    st.dataframe(bus_table, use_container_width=True, hide_index=True)
+                    _render_forecast_table(bus_table)
                     render_section_note(short_metrics["conclusion"])
 
                 with tab_long:
@@ -473,11 +486,7 @@ def render() -> None:
                     with side_chart:
                         render_region_growth(region_summary, height=360)
                     render_city_demand_map(city_points, height=420)
-                    st.dataframe(
-                        _format_region_table(region_summary),
-                        use_container_width=True,
-                        hide_index=True,
-                    )
+                    _render_forecast_table(_format_region_table(region_summary))
                     render_section_note(long_metrics["conclusion"])
 
                 with tab_topology:
@@ -518,11 +527,7 @@ def render() -> None:
 
                 with tab_linkage:
                     planning = pd.DataFrame(long_result["planning_recommendations"])
-                    st.dataframe(
-                        _format_planning_table(planning),
-                        use_container_width=True,
-                        hide_index=True,
-                    )
+                    _render_forecast_table(_format_planning_table(planning))
                     planning_col, dispatch_col = st.columns(2, gap="large")
                     with planning_col:
                         _render_action_card(
