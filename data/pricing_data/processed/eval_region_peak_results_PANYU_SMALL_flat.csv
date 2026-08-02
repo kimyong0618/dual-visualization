@@ -1,0 +1,5 @@
+net,rule,station_policy,completed,served_trips_per_vehicle,worst_region_id,worst_region_peak_mw,worst_region_peak_base_mw,worst_region_peak_ev_mw,error
+PANYU_SMALL,ccrp,nearest,88,0.04597701149425287,10,2.152,0.164,1.988,
+PANYU_SMALL,ccrp,soc_adaptive,93,0.048589341692789965,149,1.7029,0.2709,1.432,
+PANYU_SMALL,gep,nearest,123,0.06426332288401254,10,2.1407,0.1767,1.964,
+PANYU_SMALL,gep,soc_adaptive,97,0.05067920585161965,149,1.6651,0.3331,1.332,
