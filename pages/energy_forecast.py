@@ -31,7 +31,7 @@ from services.forecast_client import (
 )
 
 
-LONG_HORIZONS = [30, 60, 90]
+LONG_HORIZONS = [7, 30, 60, 90]
 SHORT_HORIZONS = [30, 60, 120]
 
 
@@ -212,7 +212,7 @@ def _run_job(payload: dict[str, Any]) -> dict[str, Any] | None:
             run_id = submit_forecast_job(payload)
             progress_bar = st.progress(0, text="任务已提交")
             message_slot = st.empty()
-            deadline = time.monotonic() + 300
+            deadline = time.monotonic() + 3000
             while time.monotonic() < deadline:
                 job = get_forecast_job(run_id)
                 progress = int(job.get("progress", 0))
@@ -324,7 +324,7 @@ def render() -> None:
             long_horizon = st.select_slider(
                 "长期趋势窗口",
                 options=LONG_HORIZONS,
-                value=30,
+                value=7,
                 format_func=lambda value: f"{value} 天",
             )
             short_horizon = st.select_slider(

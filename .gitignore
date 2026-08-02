@@ -1,27 +1,12 @@
 # Python
 __pycache__/
 *.py[cod]
-*.egg-info/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.venv/
-venv/
+*.pyo
 
-# Local configuration
-.env
-.env.*
-.streamlit/secrets.toml
-.vscode/
-.idea/
-.claude/
-.DS_Store
-
-# Generated runs and logs
-runs/
+# Cache / artifacts
+data/.station_data_cache.pkl
 runtime/
-logs/
 *.log
 
-# Local project notes
+# 需求文档
 需求文档.md

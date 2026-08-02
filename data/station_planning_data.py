@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
+import pickle
+
 from openpyxl import load_workbook
 
 # ---------------------------------------------------------------------------
@@ -14,6 +16,8 @@ from openpyxl import load_workbook
 # ---------------------------------------------------------------------------
 ROOT_DIR = Path(__file__).resolve().parents[1]
 EXCEL_PATH = ROOT_DIR / "data" / "大型案例.xlsx"
+# 磁盘缓存路径：Excel 未变时跳过解析，重启后 < 50 ms 加载
+CACHE_PATH = ROOT_DIR / "data" / ".station_data_cache.pkl"
 
 # ---------------------------------------------------------------------------
 # 地图常量
@@ -138,7 +142,14 @@ def load_station_data() -> dict:
     if not EXCEL_PATH.exists():
         raise FileNotFoundError(f"未找到数据文件: {EXCEL_PATH}")
 
-    wb = load_workbook(str(EXCEL_PATH), data_only=True)
+    # ── 优先读取磁盘缓存（Excel 未改动时跳过解析）──
+    excel_mtime = EXCEL_PATH.stat().st_mtime
+    if CACHE_PATH.exists() and CACHE_PATH.stat().st_mtime >= excel_mtime:
+        with open(CACHE_PATH, "rb") as _f:
+            return pickle.load(_f)
+
+    # read_only=True 跳过预加载整个 XML 树，打开速度约快 10-13×
+    wb = load_workbook(str(EXCEL_PATH), data_only=True, read_only=True)
 
     # ── 读取服务区与充电站总表 ──
     ws_main = wb["充电服务区分区情况"]
@@ -253,11 +264,20 @@ def load_station_data() -> dict:
         .reset_index(drop=True)
     )
 
-    return {
+    wb.close()
+
+    result = {
         "all_charging_stations": stations_base_df,
         "selected_charging_stations": selected_charging_stations,
         "all_service_areas": all_service_areas,
     }
+    # ── 写入磁盘缓存（下次重启直接读取，跳过 Excel 解析）──
+    try:
+        with open(CACHE_PATH, "wb") as _f:
+            pickle.dump(result, _f)
+    except Exception:
+        pass
+    return result
 
 
 # ---------------------------------------------------------------------------

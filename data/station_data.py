@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 STATION_METRICS = [
     {"label": "候选站点数", "value": "--", "unit": "个", "trend": "目标支持 1000+"},
     {"label": "规划容量", "value": "--", "unit": "MW", "trend": "目标支持 500MW"},

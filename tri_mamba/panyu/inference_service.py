@@ -21,7 +21,7 @@ class ForecastJobRequest(BaseModel):
     mode: Literal["builtin", "upload"] = "builtin"
     origin: str | None = None
     short_horizon_minutes: int = Field(default=60)
-    long_horizon_days: int = Field(default=30)
+    long_horizon_days: int = Field(default=7)
     input_times: list[str] | None = None
     input_loads: list[list[float]] | None = None
 

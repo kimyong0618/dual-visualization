@@ -734,11 +734,11 @@ def run_one(
 
         if net_name == "PANYU_SMALL":
             debug_horizon = int(args.small_sim_time)
-            interval = int(args.small_interval)
+            interval = float(args.small_interval)
             data_dir = _PANYU_SMALL_DATA_DIR
         elif net_name == "PANYU_LARGE":
             debug_horizon = int(args.large_sim_time)
-            interval = int(args.large_interval)
+            interval = float(args.large_interval)
             data_dir = _PANYU_LARGE_DATA_DIR
         else:
             raise ValueError(f"unknown road network: {net_name}")

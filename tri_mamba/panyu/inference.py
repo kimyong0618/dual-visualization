@@ -517,7 +517,7 @@ class TriMambaPredictor:
         raw_history, history_times, origin = self._resolve_input(request)
         short_minutes = int(request["short_horizon_minutes"])
         long_days = int(request["long_horizon_days"])
-        if short_minutes not in SHORT_HORIZONS or long_days not in {30, 60, 90}:
+        if short_minutes not in SHORT_HORIZONS or long_days not in {7, 30, 60, 90}:
             raise ValueError("Unsupported forecast horizon")
 
         progress(15, f"正在运行 {short_minutes} 分钟短时预测")
