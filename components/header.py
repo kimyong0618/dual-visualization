@@ -18,15 +18,13 @@ def load_global_style() -> None:
 def render_header() -> None:
     st.markdown(
         """
-        <div class="hero-inline-header">
-            <div class="hero-inline-brand">
-                <div class="hero-logo">⚡</div>
-                <div class="hero-inline-text">
-                    <div class="hero-kicker">DUAL NETWORK LOW-CARBON TRANSPORTATION</div>
-                    <h1>双网平衡低碳交通智能调度平台</h1>
-                </div>
+        <div class="hero-center-header">
+            <div class="hero-logo hero-logo-left">⚡</div>
+            <div class="hero-center-brand">
+                <div class="hero-kicker">DUAL NETWORK LOW-CARBON TRANSPORTATION</div>
+                <h1>双网平衡低碳交通智能调度平台</h1>
             </div>
-            <div class="hero-status compact">
+            <div class="hero-status compact hero-status-corner">
                 <span class="status-dot"></span>
                 <span>系统运行中</span>
             </div>

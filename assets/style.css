@@ -40,6 +40,68 @@
     box-shadow: 0 0 32px rgba(40, 215, 255, 0.16), inset 0 0 24px rgba(40, 215, 255, 0.05);
 }
 
+/* ── Centered hero header ── */
+.hero-center-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 72px;
+    padding: 14px 14px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(40, 215, 255, 0.30);
+    border-radius: 16px;
+    background: linear-gradient(90deg, rgba(5, 23, 47, 0.92), rgba(8, 43, 78, 0.72));
+    box-shadow: 0 0 24px rgba(40, 215, 255, 0.13), inset 0 0 18px rgba(40, 215, 255, 0.04);
+}
+
+.hero-center-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    text-align: center;
+}
+
+.hero-center-brand .hero-kicker {
+    margin-top: 0;
+}
+
+.hero-center-header h1 {
+    margin: 0;
+    color: var(--text);
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    text-shadow: 0 0 20px rgba(40, 215, 255, 0.45);
+}
+
+/* logo anchored to the left, mirroring status-corner on the right */
+.hero-logo-left {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: rgba(40, 215, 255, 0.10);
+    border: 1px solid rgba(40, 215, 255, 0.28);
+    font-size: 22px;
+    box-shadow: 0 0 12px rgba(40, 215, 255, 0.20);
+}
+
+.hero-status-corner {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+/* ── Inline hero header (legacy) ── */
 .hero-inline-header {
     display: flex;
     align-items: center;
